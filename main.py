@@ -70,41 +70,37 @@ def extract(data: ExtractRequest):
 
 amount = None
 
-# Strong signals first
+# Strong indicators
 patterns = [
-    r"total\s+due\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
-    r"amount\s+due\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
-    r"invoice\s+total\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
-    r"balance\s+due\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
-    r"grand\s+total\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
-
-    # Currency after amount
-    r"([0-9]+(?:\.[0-9]{1,2})?)\s*(USD|EUR|GBP)",
+    r"total\s+due.*?([0-9]+\.[0-9]{1,2})",
+    r"amount\s+due.*?([0-9]+\.[0-9]{1,2})",
+    r"invoice\s+total.*?([0-9]+\.[0-9]{1,2})",
+    r"balance\s+due.*?([0-9]+\.[0-9]{1,2})",
+    r"grand\s+total.*?([0-9]+\.[0-9]{1,2})",
+    r"([0-9]+\.[0-9]{1,2})\s*(USD|EUR|GBP)",
+    r"(USD|EUR|GBP)\s*([0-9]+\.[0-9]{1,2})",
 ]
 
-for p in patterns:
-    m = re.search(p, text, re.IGNORECASE)
+for pattern in patterns:
+    m = re.search(pattern, text, re.IGNORECASE | re.DOTALL)
     if m:
-        amount = float(m.group(1))
-        break
+        groups = m.groups()
+        for g in groups:
+            if re.fullmatch(r"[0-9]+\.[0-9]{1,2}", str(g)):
+                amount = float(g)
+                break
+        if amount is not None:
+            break
 
-# Fallback
 if amount is None:
-
-    # Find all decimal amounts
-    decimals = re.findall(
-        r"\b([0-9]+\.[0-9]{1,2})\b",
-        text
-    )
+    decimals = re.findall(r"\b([0-9]+\.[0-9]{1,2})\b", text)
 
     if decimals:
-        # Invoice totals are usually the largest decimal value
         amount = max(float(x) for x in decimals)
-
     else:
         amount = 0.0
-        if candidates:
-            amount = max(candidates)
+       # if candidates:
+           # amount = max(candidates)
 
     # -------------------------
     # Vendor
