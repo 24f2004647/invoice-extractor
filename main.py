@@ -64,46 +64,45 @@ def extract(data: ExtractRequest):
     # -------------------------
     # Amount
     # -------------------------
-    amount = None
+    # -------------------------
+# Amount
+# -------------------------
 
-amount_patterns = [
-    r"total\s+due[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
-    r"amount\s+due[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
-    r"invoice\s+total[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
-    r"total[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
-    r"balance\s+due[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
+amount = None
+
+# Strong signals first
+patterns = [
+    r"total\s+due\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
+    r"amount\s+due\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
+    r"invoice\s+total\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
+    r"balance\s+due\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
+    r"grand\s+total\s*[:=]?\s*(?:USD|EUR|GBP)?\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
+
+    # Currency after amount
     r"([0-9]+(?:\.[0-9]{1,2})?)\s*(USD|EUR|GBP)",
 ]
 
-for pattern in amount_patterns:
-    m = re.search(pattern, text, re.IGNORECASE)
+for p in patterns:
+    m = re.search(p, text, re.IGNORECASE)
     if m:
         amount = float(m.group(1))
         break
 
+# Fallback
 if amount is None:
-    # Prefer decimal amounts over integers
-    decimal_matches = re.findall(
+
+    # Find all decimal amounts
+    decimals = re.findall(
         r"\b([0-9]+\.[0-9]{1,2})\b",
         text
     )
 
-    if decimal_matches:
-        amount = float(decimal_matches[0])
+    if decimals:
+        # Invoice totals are usually the largest decimal value
+        amount = max(float(x) for x in decimals)
+
     else:
-        integer_matches = re.findall(
-            r"\b([0-9]+)\b",
-            text
-        )
-
-        valid = [
-            float(x)
-            for x in integer_matches
-            if 50 <= float(x) <= 9050
-        ]
-
-        amount = valid[0] if valid else 0.0
-
+        amount = 0.0
         if candidates:
             amount = max(candidates)
 
