@@ -64,44 +64,45 @@ def extract(data: ExtractRequest):
     # -------------------------
     # Amount
     # -------------------------
-    amount = 0.0
+    amount = None
 
-    amount_patterns = [
-        r"total\s+due[:\s]+\$?(\d+(?:\.\d+)?)",
-        r"amount\s+due[:\s]+\$?(\d+(?:\.\d+)?)",
-        r"invoice\s+total[:\s]+\$?(\d+(?:\.\d+)?)",
-        r"\b(\d+(?:\.\d+)?)\s*(USD|EUR|GBP)\b",
-    ]
+amount_patterns = [
+    r"total\s+due[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
+    r"amount\s+due[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
+    r"invoice\s+total[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
+    r"total[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
+    r"balance\s+due[:\s]*([0-9]+(?:\.[0-9]{1,2})?)",
+    r"([0-9]+(?:\.[0-9]{1,2})?)\s*(USD|EUR|GBP)",
+]
 
-    for pattern in amount_patterns:
-        match = re.search(
-            pattern,
-            text,
-            re.IGNORECASE
-        )
+for pattern in amount_patterns:
+    m = re.search(pattern, text, re.IGNORECASE)
+    if m:
+        amount = float(m.group(1))
+        break
 
-        if match:
-            amount = float(match.group(1))
-            break
+if amount is None:
+    # Prefer decimal amounts over integers
+    decimal_matches = re.findall(
+        r"\b([0-9]+\.[0-9]{1,2})\b",
+        text
+    )
 
-    # fallback:
-    if amount == 0.0:
-        nums = re.findall(
-            r"\d+(?:\.\d+)?",
+    if decimal_matches:
+        amount = float(decimal_matches[0])
+    else:
+        integer_matches = re.findall(
+            r"\b([0-9]+)\b",
             text
         )
 
-        candidates = []
+        valid = [
+            float(x)
+            for x in integer_matches
+            if 50 <= float(x) <= 9050
+        ]
 
-        for n in nums:
-            try:
-                value = float(n)
-
-                if 50 <= value <= 9050:
-                    candidates.append(value)
-
-            except:
-                pass
+        amount = valid[0] if valid else 0.0
 
         if candidates:
             amount = max(candidates)
